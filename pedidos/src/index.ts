@@ -135,15 +135,10 @@ app.post("/pedidos", async (req: Request, res: Response) => {
 
     const inicio = performance.now();
     try {
-        const stock = await llamar<{ sku: string; disponible: number }>("ConsultarStock", { sku });
-        if (stock.disponible < cantidad) {
-            res.status(409).json({ error: "No hay stock suficiente", disponible: stock.disponible });
-            return;
-        }
-
+        const reserva = await llamar<{ sku: string; reservado: number; restante: number }>("Reservar", { sku, cantidad });
         const pedido: Pedido = { id: randomUUID(), sku, cantidad, creadoEn: new Date().toISOString() };
         pedidos.push(pedido);
-        res.status(201).json(pedido);
+        res.status(201).json({ ...pedido, restante: reserva.restante });
     } catch (error) {
         const duracionMs = Math.round(performance.now() - inicio);
         const { status, cuerpo } = aHttp(error);

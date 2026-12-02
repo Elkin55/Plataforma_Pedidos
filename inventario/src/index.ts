@@ -9,6 +9,7 @@ const stock = new Map<string, number>([
     ["MOUSE-USB", 40],
     ["TECLADO-ES", 12],
     ["MONITOR", 70],
+    ["SALTOS-USB", 25],
 ]);
 
 const esperar = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
