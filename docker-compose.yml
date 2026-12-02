@@ -3,14 +3,17 @@ services:
     build: ./inventario
     environment:
       PORT: 3001
+      GRPC_PORT: 50051
     ports:
       - "3001:3001"
+      - "50051:50051"
 
   pedidos:
     build: ./pedidos
     environment:
       PORT: 3000
       INVENTARIO_URL: http://inventario:3001
+      INVENTARIO_GRPC: inventario:50051
       TIMEOUT_MS: 2000
     ports:
       - "3000:3000"

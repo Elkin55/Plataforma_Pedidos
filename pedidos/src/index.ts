@@ -4,6 +4,7 @@ import path from "node:path";
 import { Worker } from "node:worker_threads";
 import { medirLatencia, resumenMetricas } from "./metricas";
 import { contarPrimosEnPool, estadoPool } from "./pool";
+import { llamar, aHttp } from "./inventario-grpc";
 
 const PORT = Number(process.env.PORT ?? 3002);
 const INVENTARIO_URL = process.env.INVENTARIO_URL ?? "http://localhost:3001";
@@ -134,24 +135,9 @@ app.post("/pedidos", async (req: Request, res: Response) => {
 
     const inicio = performance.now();
     try {
-        const r = await fetch(INVENTARIO_URL + "/stock/" + encodeURIComponent(sku) + "/reservar", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ cantidad }),
-            signal: AbortSignal.timeout(TIMEOUT_MS),
-        });
-
-        if (r.status === 404) {
-            res.status(404).json({ error: "Sku no encontrado " + sku });
-            return;
-        }
-        if (r.status === 409) {
-            const detalle = await r.json();
-            res.status(409).json({ error: "No hay stock suficiente", detalle });
-            return;
-        }
-        if (!r.ok) {
-            res.status(502).json({ error: "inventario respondio " + r.status });
+        const stock = await llamar<{ sku: string; disponible: number }>("ConsultarStock", { sku });
+        if (stock.disponible < cantidad) {
+            res.status(409).json({ error: "No hay stock suficiente", disponible: stock.disponible });
             return;
         }
 
@@ -160,13 +146,9 @@ app.post("/pedidos", async (req: Request, res: Response) => {
         res.status(201).json(pedido);
     } catch (error) {
         const duracionMs = Math.round(performance.now() - inicio);
-        const e = error as Error & { cause?: { code?: string } };
-        const motivo =
-            e.name === "TimeoutError"
-                ? "inventario no respondio en " + TIMEOUT_MS + " ms"
-                : "No se pudo conectar con inventario " + (e.cause?.code ?? e.message);
-        console.error("pedidos " + motivo);
-        res.status(503).json({ error: "inventario no disponible", motivo, duracionMs });
+        const { status, cuerpo } = aHttp(error);
+        console.error("[pedidos] " + cuerpo.error + ": " + cuerpo.motivo);
+        res.status(status).json({ ...cuerpo, duracionMs });
     }
 });
 
