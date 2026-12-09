@@ -8,9 +8,11 @@ const stock= new Map<string,number>([
 ["Laptop-14",5],
 ["MOUSE-USB",40],
 ["TECLADO-ES",12],
-["MONITOR-24",0]
+["MONITOR-24",0],
+["SALTOS-USB",25]
 
 ]);
+const stockInicial = new Map(stock);
 const esperar = (ms:number)=> new Promise <void>((r)=> setTimeout(r,ms));
 const app= express();
 
@@ -35,7 +37,7 @@ app.get("/stock/:sku", async (req: Request<{sku: string}>,res: Response) =>{
         res.status(404).json({error: "sku no encontrado "+req.params.sku});
         return;
     }
-    res.json({sku: req.params.sku, disponible});
+    res.json({sku: req.params.sku, disponible, inicial: stockInicial.get(req.params.sku)});
 
     });
 

@@ -72,6 +72,11 @@ export function iniciarGrpc(stock: Map<string, number>, retardoMs: number) {
     const {sku, cantidad, clave} = call.request;
     const previa = reservasHechas.get(clave);
     if (previa){
+      if (previa.sku !== sku || previa.reservado !== cantidad) {
+        console.log("clave " + clave + " ya usada con " + previa.reservado + " de " + previa.sku + "; llego " + cantidad + " de " + sku + " -> ALREADY_EXISTS");
+        callback({ code: grpc.status.ALREADY_EXISTS, details: "la clave " + clave + " ya se uso con otros datos" });
+        return;
+      }
       console.log("reserva previa encontrado para la clave: " + clave)
       callback(null, previa);
       return

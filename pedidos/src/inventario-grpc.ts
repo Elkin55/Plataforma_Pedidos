@@ -1,7 +1,6 @@
 import path from "node:path";
 import * as grpc from "@grpc/grpc-js";
 import * as protoLoader from "@grpc/proto-loader";
-import { exportBuffer } from "node:ffi";
 
 const INVENTARIO_GRPC = process.env.INVENTARIO_GRPC ?? "localhost:50051";
 const PLAZO_MS = Number(process.env.TIMEOUT_MS ?? 2000);
@@ -38,8 +37,8 @@ export async function llamarConReintentos<T>(metodo: string, peticion: object, i
       throw e;
     const topo = 200 * 2 **(intento-1);
     const espera= Math.round(topo/2 + Math.random()*(topo/2));
-    console.warn("pedidos intento"+ intento + "de"+ metodo+
-      grpc.status[err.code]+ "reintentando en "+ espera + "ms");
+    console.warn("[pedidos] intento " + intento + " de " + metodo + ": " +
+      grpc.status[err.code] + ", reintentando en " + espera + " ms");
       await esperar(espera);
     }
   }
@@ -51,6 +50,7 @@ const HTTP_DE: Record<number, number> = {
   [grpc.status.INVALID_ARGUMENT]: 400,
   [grpc.status.NOT_FOUND]: 404,
   [grpc.status.FAILED_PRECONDITION]: 409,
+  [grpc.status.ALREADY_EXISTS]: 422,
   [grpc.status.UNAVAILABLE]: 503,
   [grpc.status.DEADLINE_EXCEEDED]: 504,
 };
