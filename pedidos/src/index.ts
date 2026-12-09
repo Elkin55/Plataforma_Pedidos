@@ -3,7 +3,7 @@ import {randomUUID} from "node:crypto";
 import {contarPrimos} from "./calculo";
 import {Worker} from "node:worker_threads";
 import path from "node:path"
-import { llamar, aHttp } from "./inventario-grpc";
+import { llamarConReintentos, aHttp } from "./inventario-grpc";
 
 const PORT= Number(process.env.PORT?? 3000);
 const INVENTARIO_URL= process.env.INVENTARIO_URL ?? "http://localhost:3001";
@@ -42,8 +42,11 @@ if (typeof sku !== "string" || typeof cantidad !== "number" || cantidad <=0){
 const inicio = performance.now();
 
 try {
-  await llamar("Reservar", { sku, cantidad });
-  const pedido: Pedido = { id: randomUUID(), sku, cantidad, creadoEn: new Date().toISOString() };
+
+    const id = randomUUID();
+
+  await llamarConReintentos("Reservar", { sku, cantidad, clave: id });
+  const pedido: Pedido = { id, sku, cantidad, creadoEn: new Date().toISOString() };
   pedidos.push(pedido);
   res.status(201).json(pedido);
 } catch (error) {
@@ -93,4 +96,3 @@ app.listen(PORT,()=>{
 console.log("servivio de pedidos escuchando en el puerto: "+PORT+ " inventario: "+INVENTARIO_URL+ " timeout: "+TIMEOUT_MS+"ms");
 
 });
-

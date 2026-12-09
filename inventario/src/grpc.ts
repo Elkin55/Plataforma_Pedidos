@@ -22,6 +22,7 @@ interface Stock {
 interface SolicitudReserva {
   sku: string;
   cantidad: number;
+  clave: string
 }
 
 interface Reserva {
@@ -31,6 +32,9 @@ interface Reserva {
 }
 
 const esperar = (ms: number) => new Promise<void>((r) => setTimeout(r, ms));
+
+export const caos = { lentas: 0 };
+const reservasHechas = new Map<string, Reserva> ();
 
 export function iniciarGrpc(stock: Map<string, number>, retardoMs: number) {
   async function consultarStock(
@@ -51,8 +55,28 @@ export function iniciarGrpc(stock: Map<string, number>, retardoMs: number) {
     call: grpc.ServerUnaryCall<SolicitudReserva, Reserva>,
     callback: grpc.sendUnaryData<Reserva>,
   ) {
-    if (retardoMs > 0) await esperar(retardoMs);
-    const { sku, cantidad } = call.request;
+     // if (retardoMs > 0) await esperar(retardoMs);
+
+        let demora = retardoMs;
+
+        if (caos.lentas > 0) {
+            caos.lentas--;
+            demora = 3000;
+            console.log("Esta reserva tardara 3 seg");
+        }
+
+        if (demora > 0) await esperar(demora)
+
+    // const { sku, cantidad } = call.request;
+
+    const {sku, cantidad, clave} = call.request;
+    const previa = reservasHechas.get(clave);
+    if (previa){
+      console.log("reserva previa encontrado para la clave: " + clave)
+      callback(null, previa);
+      return
+    }
+
     if (!Number.isInteger(cantidad) || cantidad <= 0) {
       callback({ code: grpc.status.INVALID_ARGUMENT, details: "la cantidad debe ser un entero mayor que 0" });
       return;
@@ -67,7 +91,10 @@ export function iniciarGrpc(stock: Map<string, number>, retardoMs: number) {
       return;
     }
     stock.set(sku, disponible - cantidad);
-    console.log("reservadas " + cantidad + " de " + sku + "; quedan " + (disponible - cantidad));
+    const reserva = {sku, reservado: cantidad, restante: disponible-cantidad}
+    if (clave) reservasHechas.set(clave, reserva);
+
+      console.log("reservadas " + cantidad + " de " + sku + "; quedan " + reserva.restante + " clave " + clave);
     callback(null, { sku, reservado: cantidad, restante: disponible - cantidad });
   }
 
